@@ -46,22 +46,25 @@
       BAND_RATIO: 0.5,
     },
 
+    /* Where the page opens. Adoption is one fixed number, not a template
+       value: a visitor picking "large marketplace" is choosing a traffic
+       scale, not an answer to "what share of sessions will use the
+       assistant?". The default is a high watermark for a conversational
+       agent with CTAs on product pages; the slider is made to be swept. */
+    defaults: {
+      sessionsPerDay: 10000,
+      adoptionPct: 5,
+    },
+
     /* Traffic templates: starting points for someone who cannot answer
        "how many sessions a day?" off the top of their head. Values are
-       realistic mid-2026 deployments, deliberately round — sweep from here. */
+       realistic mid-2026 deployments, deliberately round — sweep from here.
+       A template changes traffic only; adoption stays whatever the visitor
+       set, so switching templates never moves the assistant's share. */
     templates: [
-      {
-        id: "boutique", label: "Boutique shop",
-        values: { sessionsPerDay: 1500, adoptionPct: 20 },
-      },
-      {
-        id: "midsize", label: "Mid-size retailer",
-        values: { sessionsPerDay: 10000, adoptionPct: 12 },
-      },
-      {
-        id: "marketplace", label: "Large marketplace",
-        values: { sessionsPerDay: 60000, adoptionPct: 8 },
-      },
+      { id: "boutique", label: "Boutique shop", values: { sessionsPerDay: 1500 } },
+      { id: "midsize", label: "Mid-size retailer", values: { sessionsPerDay: 10000 } },
+      { id: "marketplace", label: "Large marketplace", values: { sessionsPerDay: 60000 } },
     ],
 
     models: [

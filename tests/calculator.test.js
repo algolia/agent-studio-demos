@@ -26,8 +26,8 @@ function model(id) {
 function pageParams(overrides = {}) {
   const c = C.constants;
   return {
-    sessionsPerDay: 10000,
-    adoptionPct: 12,
+    sessionsPerDay: C.defaults.sessionsPerDay,
+    adoptionPct: C.defaults.adoptionPct,
     turnsPerConversation: c.TURNS_PER_CONVERSATION,
     roundsPerTurn: c.ROUNDS_PER_TURN,
     inputTokensPerRound: c.AGENT_INPUT_TOKENS_PER_CALL,
@@ -133,7 +133,6 @@ test("no traffic setting can silently price a BYOK model to zero", () => {
   for (const tpl of C.templates) {
     const v = Calc.productionView(pageParams({
       sessionsPerDay: tpl.values.sessionsPerDay,
-      adoptionPct: tpl.values.adoptionPct,
       daysPerMonth: 30,
     }), C);
     assert.ok(v.tokensInMonth > 0, `${tpl.id}: input tokens`);
@@ -185,16 +184,30 @@ test("share state round-trips and refuses garbage", () => {
     "a decoded non-object is refused");
 });
 
-test("templates carry exactly the two visitor levers", () => {
+test("adoption is one fixed default, never a template value", () => {
+  // Customers read a template's adoption figure as an answer to "what
+  // share of sessions will use the assistant?". The page must not answer
+  // that: templates set a traffic scale, adoption is the visitor's sweep.
+  assert.equal(C.defaults.adoptionPct, 5, "a high watermark for a shopping assistant");
+  assert.ok(Number.isFinite(C.defaults.sessionsPerDay) && C.defaults.sessionsPerDay > 0,
+    "the page opens on a real traffic figure");
   for (const t of C.templates) {
-    assert.deepEqual(
-      Object.keys(t.values).sort(),
-      ["adoptionPct", "sessionsPerDay"],
-      `${t.id}: the visitor changes traffic and adoption, nothing else`
-    );
-    assert.ok(Number.isFinite(t.values.sessionsPerDay) && t.values.sessionsPerDay > 0, `${t.id}.sessionsPerDay`);
-    assert.ok(Number.isFinite(t.values.adoptionPct) && t.values.adoptionPct > 0, `${t.id}.adoptionPct`);
+    assert.deepEqual(Object.keys(t.values), ["sessionsPerDay"],
+      `${t.id}: a template sets traffic only`);
+    assert.equal(t.values.adoptionPct, undefined,
+      `${t.id}: switching templates must not move adoption`);
+    assert.ok(Number.isFinite(t.values.sessionsPerDay) && t.values.sessionsPerDay > 0,
+      `${t.id}.sessionsPerDay`);
   }
+});
+
+test("the static form opens on the same defaults as data.js", () => {
+  // app.js applies C.defaults at boot; the markup carries the same values
+  // so the no-JS page does not disagree with the wired one.
+  const html = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "..", "public", "calculator", "index.html"), "utf8");
+  assert.match(html, new RegExp(`id="in-sessions"[^>]*value="${C.defaults.sessionsPerDay}"`));
+  assert.match(html, new RegExp(`id="in-adoption"[^>]*value="${C.defaults.adoptionPct}"`));
 });
 
 test("formatters", () => {

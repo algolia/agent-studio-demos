@@ -35,8 +35,8 @@
   function trafficParams() {
     const c = C.constants;
     return {
-      sessionsPerDay: num("in-sessions", 10000),
-      adoptionPct: num("in-adoption", 12),
+      sessionsPerDay: num("in-sessions", C.defaults.sessionsPerDay),
+      adoptionPct: num("in-adoption", C.defaults.adoptionPct),
       turnsPerConversation: c.TURNS_PER_CONVERSATION,
       roundsPerTurn: c.ROUNDS_PER_TURN,
       inputTokensPerRound: c.AGENT_INPUT_TOKENS_PER_CALL,
@@ -388,9 +388,11 @@
       btn.className = "chip";
       btn.textContent = t.label;
       btn.addEventListener("click", () => {
+        // A template is a traffic scale, nothing more. Adoption is the
+        // visitor's own sweep and must not move when they switch templates:
+        // the link travels to customers, who read a moving default as an
+        // answer to "share of sessions that use the assistant?".
         $("in-sessions").value = t.values.sessionsPerDay;
-        $("in-adoption").value = t.values.adoptionPct;
-        $("out-adoption").value = t.values.adoptionPct;
         for (const b of wrap.querySelectorAll(".chip")) b.classList.toggle("active", b === btn);
         renderAll();
       });
@@ -398,6 +400,9 @@
     }
   })();
 
+  $("in-sessions").value = C.defaults.sessionsPerDay;
+  $("in-adoption").value = C.defaults.adoptionPct;
+  $("out-adoption").value = C.defaults.adoptionPct;
   applyState(Calc.decodeState(new URLSearchParams(location.search).get("s")));
   renderAll();
   syncUrl();
