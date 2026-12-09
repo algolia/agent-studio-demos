@@ -1,86 +1,85 @@
-// ==================== SHARED COMPONENTS FOR MÉMOIRES DEMOS ====================
+// ==================== MÉMOIRES: HELPERS AND REPLAYED SCENARIOS ====================
+// The page runs live when shared/config.js carries a `memoires` block. Without
+// one it replays the three scenarios below: scripted answers, labelled as such,
+// never passed off as a model run.
 
-// Topic emoji mapping (18 predefined categories)
-const TOPIC_EMOJIS = {
-    'preferences': '⚙️',
-    'shopping': '🛒',
-    'food': '🍽️',
-    'work': '💼',
-    'health': '🏥',
-    'travel': '✈️',
-    'entertainment': '🎬',
-    'family': '👨‍👩‍👧‍👦',
-    'hobbies': '🎨',
-    'goals': '🎯',
-    'history': '📜',
-    'feedback': '💬',
-    'complaints': '😤',
-    'praise': '👏',
-    'technical': '⚙️',
-    'learning': '📚',
-    'schedule': '📅',
-    'finance': '💰'
-};
+(function (global) {
+    "use strict";
 
-// Get topic badge with emoji
-function getTopicBadge(topic) {
-    const emoji = TOPIC_EMOJIS[topic.toLowerCase()] || '📌';
-    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-100 text-indigo-800 rounded text-xs font-semibold">${emoji} ${escapeHtml(topic)}</span>`;
-}
-
-// HTML escape utility
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Inject footer into page
-function injectFooter() {
-    const footer = document.createElement('footer');
-    footer.className = 'mt-12 py-6 border-t border-gray-200 bg-white';
-    footer.innerHTML = `
-        <div class="container mx-auto px-6 max-w-screen-2xl">
-            <div class="flex flex-wrap justify-center items-center gap-6 text-sm text-gray-600">
-                <span class="font-semibold text-gray-800">A PLN Demo</span>
-                <span class="text-gray-300">•</span>
-                <a href="https://www.algolia.com/doc/guides/algolia-ai/agent-studio/" target="_blank" class="text-indigo-600 hover:text-indigo-800 hover:underline">
-                    📚 Agent Studio Docs
-                </a>
-                <span class="text-gray-300">•</span>
-                <a href="https://www.algolia.com/products/ai/agent-studio" target="_blank" class="text-indigo-600 hover:text-indigo-800 hover:underline">
-                    🚀 Product Page
-                </a>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(footer);
-}
-
-// Header navigation — one demo ships here, so a single static label
-function getHeaderNavigation(currentDemo) {
-    return `
-        <div class="flex justify-center items-center gap-4 text-sm">
-            <span class="font-semibold text-indigo-600">Agent Memory Comparison</span>
-        </div>
-    `;
-}
-
-// Common CSS animations
-const SHARED_STYLES = `
-    .message { animation: slideIn 0.2s ease-out; }
-    @keyframes slideIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
+    function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text === undefined || text === null ? "" : String(text);
+        return div.innerHTML;
     }
-    .loading, .streaming { animation: pulse 1.5s ease-in-out infinite; }
-    @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.5; }
-    }
-`;
 
-// Initialize shared components on page load
-function initSharedComponents(demoName) {
-    injectFooter();
-}
+    /* check-copy: off */
+    const SCENARIOS = [
+        {
+            label: "Coffee",
+            setup: "Two weeks ago you told the assistant: “I drink oat-milk flat whites, never dark roast, and I cap coffee at $20 a month.”",
+            memories: [
+                "Drinks oat-milk flat whites",
+                "Avoids dark roast",
+                "Coffee budget is $20 a month",
+            ],
+            question: "Recommend a coffee subscription for me.",
+            activeQuery: "coffee preferences",
+            preflightQueries: ["coffee taste", "coffee budget"],
+            answers: {
+                none: "Popular subscriptions include Trade, Blue Bottle and Atlas Coffee Club. Tell me your roast preference, budget and whether you drink milk, and I can narrow it down.",
+                active: "Given your oat-milk flat whites and $20 cap, I would start with Trade's medium-roast 12 oz plan. It is nutty and chocolatey, works well with oat milk, and stays inside your budget. Skip the dark-roast tiers.",
+                auto: "Trade's medium-roast 12 oz plan fits: $18 a month, nutty enough for oat-milk flat whites, and no dark roast. I would start there.",
+            },
+            deltas: {
+                none: "A generic list. It asks for preferences it was already told.",
+                active: "One memory_search returns three memories before it answers.",
+                auto: "The same three memories are in context before the first token, with no search.",
+            },
+        },
+        {
+            label: "Trail shoes",
+            setup: "Last month you told the assistant: “I bought the Atlas trail shoes in size 42” and “the merino socks ran small, so I exchanged them.”",
+            memories: [
+                "Bought Atlas trail shoes, size 42, last month",
+                "Merino socks ran small; exchanged for a larger size",
+            ],
+            question: "My trail shoes feel tight. What are my options?",
+            activeQuery: "trail shoe order",
+            preflightQueries: ["trail shoes", "returns"],
+            answers: {
+                none: "Most trail shoes loosen slightly after a few runs. If they still feel tight, check the retailer's return or exchange window and bring your order number.",
+                active: "You bought the Atlas trail shoes in size 42 last month. If they still feel tight, ask for a half-size exchange to 42.5 while the return window is open. The socks you exchanged suggest sizing up worked.",
+                auto: "Your size 42 Atlas order from last month is still inside the usual exchange window. Ask for 42.5, the same size-up that fixed the merino socks.",
+            },
+            deltas: {
+                none: "Answers the general policy, not your order.",
+                active: "memory_search returns the order and the earlier sock exchange.",
+                auto: "Preload and preflight surface both memories before the first token.",
+            },
+        },
+        {
+            label: "Lisbon dinner",
+            setup: "You told the assistant: “I'm vegetarian and allergic to shellfish” and “I'm in Lisbon the first week of May.”",
+            memories: [
+                "Vegetarian; allergic to shellfish",
+                "In Lisbon the first week of May",
+            ],
+            question: "Find me a dinner spot for my trip.",
+            activeQuery: "diet and travel plans",
+            preflightQueries: ["food restrictions", "Lisbon trip"],
+            answers: {
+                none: "Lisbon has many well-reviewed dinner spots. Tell me your dates, budget and any dietary needs, and I can suggest a few.",
+                active: "For your first week of May in Lisbon, try a vegetarian kitchen such as Ao 26. I filtered out seafood-led places because of your shellfish allergy.",
+                auto: "Ao 26 in Lisbon fits: vegetarian menu, no shellfish risk, and open your first week of May. Book ahead for dinner.",
+            },
+            deltas: {
+                none: "No dates, no diet. It has to ask.",
+                active: "memory_search returns your diet and your trip dates.",
+                auto: "Both memories are preloaded and preflighted before the first token.",
+            },
+        },
+    ];
+    /* check-copy: on */
+
+    global.Memoires = { escapeHtml, SCENARIOS };
+})(window);
