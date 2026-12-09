@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What is Agent Studio?</title>
-<meta name="description" content="A shopping assistant built on Agent Studio: search tool, grouped results, and a race between two agent setups on the same question.">
+<meta name="description" content="A shopping assistant built on Agent Studio: it searches your index, answers from the hits, and shows the products as cards.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,46 +34,201 @@
 </script>
 <script src="../shared/config.js" onerror="window.DEMO_CONFIG = window.DEMO_CONFIG || null"></script>
 </head>
-<body>
-<a class="skip" href="#lanes">Skip to the demo</a>
+<body class="main-demo">
+<a class="skip" href="#chat">Skip to the demo</a>
 
-<header class="hero wrap">
-  <p class="eyebrow"><a href="../">Agent Studio demos</a></p>
-  <h1>What is Agent Studio?</h1>
-  <p class="lede">An agent that searches your index, picks the best matches and explains them&nbsp;— here as a shopping assistant.</p>
+<header class="site-head shell">
+  <div class="brandbar">
+    <a class="brand" href="../">Agent Studio <span>demos</span></a>
+    <nav class="topnav" aria-label="Page">
+      <a href="#blocks">Building blocks</a>
+      <a href="#safety">Guardrails</a>
+      <button class="theme-toggle" type="button" data-theme-toggle>
+        <span data-theme-glyph aria-hidden="true">◐</span><span data-theme-label>Auto</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="intro">
+    <div class="intro-copy">
+      <h1>What is Agent Studio?</h1>
+      <p class="lede">An agent platform grounded in Algolia search. Your assistant answers from your index, and your rules decide what reaches it.</p>
+      <p class="actions">
+        <a class="btn btn-primary" href="#chat">Try the demo</a>
+        <a class="btn btn-ghost" href="https://www.algolia.com/doc/guides/algolia-ai/agent-studio" target="_blank" rel="noopener noreferrer">Read the docs <span aria-hidden="true">↗</span></a>
+      </p>
+    </div>
+
+    <figure class="signal" aria-labelledby="signal-cap">
+      <div class="signal-top">
+        <span class="signal-kicker">One request</span>
+        <span class="signal-live"><i aria-hidden="true"></i>one agent</span>
+      </div>
+      <ol class="signal-flow">
+        <li>
+          <span class="sig-dot" aria-hidden="true">1</span>
+          <span class="sig-body">
+            <span class="sig-label">Ask</span>
+            <span class="sig-desc">“Noise cancelling headphones for long flights.”</span>
+          </span>
+        </li>
+        <li>
+          <span class="sig-dot" aria-hidden="true">2</span>
+          <span class="sig-body">
+            <span class="sig-label">Search your index</span>
+            <span class="sig-desc">The search tool returns matching products.</span>
+          </span>
+        </li>
+        <li>
+          <span class="sig-dot" aria-hidden="true">3</span>
+          <span class="sig-body">
+            <span class="sig-label">Model and tools</span>
+            <span class="sig-desc">Turns the hits into an answer, with grouped results.</span>
+          </span>
+        </li>
+        <li>
+          <span class="sig-dot" aria-hidden="true">4</span>
+          <span class="sig-body">
+            <span class="sig-label">Answer and cards</span>
+            <span class="sig-desc">Picks cite the hits that back them.</span>
+            <span class="sig-products" aria-hidden="true">
+              <span class="sig-prod">
+                <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#dfe9f5"/><circle cx="20" cy="16" r="9" fill="#5a86b8"/><rect x="8" y="30" width="24" height="4" rx="2" fill="#5a86b8" opacity=".5"/></svg>
+                <b>Trailrunner 3</b><i>$89</i>
+              </span>
+              <span class="sig-prod">
+                <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="#f4e1ea"/><circle cx="20" cy="16" r="9" fill="#c05a88"/><rect x="8" y="30" width="24" height="4" rx="2" fill="#c05a88" opacity=".5"/></svg>
+                <b>Cityglide</b><i>$74</i>
+              </span>
+            </span>
+          </span>
+        </li>
+      </ol>
+      <figcaption id="signal-cap">A recorded example, from question to card.</figcaption>
+    </figure>
+  </div>
 </header>
 
-<main class="wrap" id="lanes-wrap">
-  <div class="modebar">
-    <div class="seg" role="tablist" aria-label="Mode">
-      <button type="button" role="tab" id="mode-chat" aria-selected="true" data-mode="chat">Chat</button>
-      <button type="button" role="tab" id="mode-race" aria-selected="false" data-mode="race">RAG race</button>
+<main>
+  <section class="live shell" id="chat" aria-labelledby="live-h">
+    <div class="live-head">
+      <div>
+        <h2 id="live-h">Ask the shopping assistant</h2>
+        <p class="live-sub">Search a products index, then read a short answer with the picks on cards.</p>
+      </div>
+      <p class="mode-note" id="mode-note" role="status"></p>
     </div>
-    <p class="status" id="status" hidden></p>
-  </div>
-
-  <section class="score" id="score" hidden aria-label="Race result" aria-live="polite"></section>
-
-  <div class="lanes" id="lanes" data-mode="chat">
-    <section class="lane" id="lane-a" aria-label="Lane A"></section>
-    <section class="lane" id="lane-b" aria-label="Lane B" hidden></section>
-  </div>
-
-  <form class="race-bar" id="race-form" hidden autocomplete="off">
-    <div class="race-row">
-      <label class="sr-only" for="race-text">Ask both lanes</label>
-      <input id="race-text" type="text" placeholder="Ask both agents the same question">
-      <button type="submit" class="btn" id="race-go">Race</button>
+    <div class="starters" id="chips" role="group" aria-label="Starter questions"></div>
+    <div class="lanes" id="lanes" data-mode="chat">
+      <section class="lane" id="lane-a" aria-label="Shopping assistant"></section>
     </div>
-    <div class="race-row race-ctl">
-      <div class="seg seg-sm" role="group" aria-label="Runs per race" id="race-times"></div>
-      <button type="button" class="btn-quiet" id="race-rerun" disabled>Rerun ×1</button>
-      <button type="button" class="btn-quiet" id="race-clear">Clear both</button>
-      <p class="race-state" id="race-state" aria-live="polite"></p>
+  </section>
+
+  <section class="brings shell" aria-labelledby="brings-h">
+    <h2 id="brings-h">Why ground an agent in search</h2>
+    <ul class="outcomes">
+      <li>
+        <span class="outcome-token">hits → answer</span>
+        <span class="outcome-name">Grounded answers</span>
+        <span class="outcome-line">Every answer is built from search hits, not guesses.</span>
+      </li>
+      <li>
+        <span class="outcome-token">record → index → reply</span>
+        <span class="outcome-name">Your index is the source of truth</span>
+        <span class="outcome-line">Change a record and the next answer changes with it.</span>
+      </li>
+      <li>
+        <span class="outcome-token">redact · block</span>
+        <span class="outcome-name">Control before the model</span>
+        <span class="outcome-line">Guardrails and filters can stop or redact a message first.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="blocks shell" id="blocks" aria-labelledby="blocks-h">
+    <div class="blocks-head">
+      <div>
+        <h2 id="blocks-h">How the pieces fit</h2>
+      </div>
+      <p class="blocks-lede">An agent is a search tool, a model, and a set of blocks that change the request.</p>
     </div>
-  </form>
-  <p class="chips" id="chips"></p>
+    <ul class="bench">
+      <li>
+        <span class="bench-name">Search tool</span>
+        <span class="bench-desc">Queries your index and returns the hits the answer is built on.</span>
+        <a class="bench-link" href="../prefetch/">See it timed →</a>
+      </li>
+      <li>
+        <span class="bench-name">Agent config</span>
+        <span class="bench-desc">Instructions, tools and blocks, saved as one variant.</span>
+      </li>
+      <li>
+        <span class="bench-name">Search prefetch</span>
+        <span class="bench-desc">Searches before the model starts, then hands over the hits.</span>
+        <a class="bench-link" href="../prefetch/">Prefetch demo →</a>
+      </li>
+      <li>
+        <span class="bench-name">Prompt suggestions</span>
+        <span class="bench-desc">Follow-up questions, written and streamed with the answer.</span>
+      </li>
+      <li>
+        <span class="bench-name">Guardrails</span>
+        <span class="bench-desc">Checks a message against your categories, with a fallback reply.</span>
+        <a class="bench-link" href="../guardrails-arena/">Guardrails Arena →</a>
+      </li>
+      <li>
+        <span class="bench-name">Memory</span>
+        <span class="bench-desc">Keeps facts across turns, with its own search tools.</span>
+        <a class="bench-link" href="../memoires/">Memory demo →</a>
+      </li>
+      <li>
+        <span class="bench-name">Streaming</span>
+        <span class="bench-desc">Answers arrive token by token, over AI SDK or AG-UI.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="safety shell" id="safety" aria-labelledby="safety-h">
+    <div class="safety-copy">
+      <h2 id="safety-h">Stop or redact before the model</h2>
+      <p>A customer pastes an account number into chat. Redact swaps it for a placeholder. Block refuses the message.</p>
+      <p class="links"><a href="../pii/">Identifier filtering demo →</a> <a href="../guardrails-arena/">Scored on a labelled set →</a></p>
+    </div>
+    <div class="guard-demo" aria-label="Redact and block outcomes">
+      <p class="guard-input"><span class="mono">1234 5678 9012</span> <span class="guard-note">pasted into chat</span></p>
+      <p class="guard-state is-redact"><span class="tag">Redact</span> <code>[ACCOUNT]</code> reaches the model.</p>
+      <p class="guard-state is-block"><span class="tag">Block</span> The message is refused before it is sent.</p>
+    </div>
+  </section>
+
+  <section class="suggest shell" aria-labelledby="suggest-h">
+    <div>
+      <h2 id="suggest-h">Questions after the answer</h2>
+      <p>Suggestions are written from the conversation and streamed with the answer, so they follow what was just said. They need one answer to start from.</p>
+    </div>
+    <ul class="suggest-list">
+      <li>Compare the top two</li>
+      <li>Only trail shoes</li>
+      <li>What’s under $80?</li>
+    </ul>
+  </section>
+
+  <section class="close shell" aria-labelledby="close-h">
+    <div>
+      <h2 id="close-h">Take it to your index</h2>
+      <p>The demos run in this tab, and a key never leaves it.</p>
+    </div>
+    <p class="actions">
+      <a class="btn btn-primary" href="https://www.algolia.com/doc/guides/algolia-ai/agent-studio" target="_blank" rel="noopener noreferrer">Read the docs <span aria-hidden="true">↗</span></a>
+      <a class="btn btn-ghost" href="../">See all demos</a>
+    </p>
+  </section>
 </main>
+
+<footer class="site-foot shell">
+  <p>Agent Studio demos <span aria-hidden="true">·</span> Algolia</p>
+  <p><a href="../">All demos</a> <span aria-hidden="true">·</span> <a href="#chat">Back to the demo</a></p>
+</footer>
 
 <script type="module" src="app.js"></script>
 </body>

@@ -168,6 +168,14 @@ function PrefetchPart({ part, budgetMs }) {
 
 const BLOCK_OF = { prefetch: "searchPrefetch", memory: "memory", guardrails: "guardrail", suggestions: "suggestions" };
 
+/** one plain sentence per block, under its switch (main-demo's compact panel) */
+const BLOCK_DESC = {
+  searchPrefetch: "Search your index before the model's first call.",
+  memory: "Keep facts across turns.",
+  guardrail: "Check a message against your categories.",
+  suggestions: "Write follow-up questions with the answer.",
+};
+
 function Field({ f, value, error, onValue, disabled }) {
   const id = useMemo(() => `f-${Math.random().toString(36).slice(2, 9)}`, []);
   let input;
@@ -228,7 +236,7 @@ function BlockEditor({ blockId, stored, edited, onApply, onReset, onClose, disab
   </fieldset>`;
 }
 
-function ConfigPanel({ toggles, edits, onToggles, onEdits, resolution, disabled, open, setOpen, editing, setEditing }) {
+function ConfigPanel({ toggles, edits, onToggles, onEdits, resolution, disabled, open, setOpen, editing, setEditing, simple }) {
   const blocks = effectiveBlocks(toggles, edits);
   const enabledOf = (id) => (id === "sendUsage" ? Boolean(blocks.sendUsage) : Boolean(blocks[id] && blocks[id].enabled));
   const flip = (tgId, id, on) => {
@@ -241,29 +249,32 @@ function ConfigPanel({ toggles, edits, onToggles, onEdits, resolution, disabled,
   const how = resolution.status === "agent" ? html`agent <code>${entry.name || agentName(toggles)}</code>`
     : resolution.status === "custom" ? html`<code>${resolution.name}</code> not created yet`
         : html`no agent yet`;
-  const rows = [...TOGGLES.map((tg) => ({ tg, id: BLOCK_OF[tg.id], label: tg.label })),
-    { tg: null, id: "sendUsage", label: "Stream token usage" }];
+  const rows = simple
+    ? TOGGLES.map((tg) => ({ tg, id: BLOCK_OF[tg.id], label: tg.label }))
+    : [...TOGGLES.map((tg) => ({ tg, id: BLOCK_OF[tg.id], label: tg.label })),
+      { tg: null, id: "sendUsage", label: "Stream token usage" }];
   return html`<details class="cfg" open=${open} onToggle=${(e) => setOpen(e.target.open)}>
-    <summary><span class="cfg-h">Config</span>${custom && html` <span class="badge is-custom">edited</span>`}
-      <span class="cfg-how">${how}</span></summary>
+    <summary><span class="cfg-h">Customize the agent</span>${custom && html` <span class="badge is-custom">edited</span>`}
+      ${!simple && html`<span class="cfg-how">${how}</span>`}</summary>
     <div class="cfg-body">
       ${rows.map(({ tg, id, label }) => html`<div class="cfg-block" key=${id}>
         <div class="cfg-row">
           <label class="sw"><input type="checkbox" disabled=${disabled} checked=${enabledOf(id)}
             onChange=${(e) => flip(tg && tg.id, id, e.target.checked)} /><span>${label}</span></label>
           ${edits && edits[id] !== undefined && id !== "sendUsage" && html`<span class="badge is-custom">edited</span>`}
-          ${id !== "sendUsage" && html`<button type="button" class="btn-link" aria-expanded=${editing === id}
+          ${!simple && id !== "sendUsage" && html`<button type="button" class="btn-link" aria-expanded=${editing === id}
             onClick=${() => setEditing(editing === id ? null : id)}>${editing === id ? "Close" : "Edit"}</button>`}
         </div>
-        ${editing === id && html`<${BlockEditor} key=${id + canonical(blocks[id] ?? null)} blockId=${id}
+        ${simple && BLOCK_DESC[id] && html`<p class="cfg-desc">${BLOCK_DESC[id]}</p>`}
+        ${!simple && editing === id && html`<${BlockEditor} key=${id + canonical(blocks[id] ?? null)} blockId=${id}
           stored=${blocks[id]} edited=${Boolean(edits && edits[id])} disabled=${disabled}
           onApply=${(b) => { onEdits({ ...(edits || {}), [id]: b }); setEditing(null); }}
           onReset=${() => { const n = { ...edits }; delete n[id]; onEdits(n); setEditing(null); }}
           onClose=${() => setEditing(null)} />`}
       </div>`)}
-      <p class="cfg-model">${entry.model
+      ${!simple && html`<p class="cfg-model">${entry.model
         ? html`<code>${entry.model}</code>${entry.provider ? html` · ${entry.provider}` : ""}`
-        : custom ? "model, tools and instructions copied from the base agent" : "model unknown"}</p>
+        : custom ? "model, tools and instructions copied from the base agent" : "model unknown"}</p>`}
     </div>
   </details>`;
 }
@@ -327,7 +338,7 @@ function Missing({ resolution }) {
 
 /** the chat before its first question: where to start, not a blank panel */
 function EmptyChat() {
-  return html`<div class="lane-empty"><p>No question yet. Pick one below, or type your own.</p></div>`;
+  return html`<div class="lane-empty"><p>No question yet. Pick a starter or type your own.</p></div>`;
 }
 
 /* ── The lane ─────────────────────────────────────────────────── */
@@ -341,7 +352,7 @@ const STUB_CLIENT = {
   }),
 };
 
-function LaneApp({ controller, label, cfg, variants, searchClient, initialToggles, fixture, onView, locked }) {
+function LaneApp({ controller, label, title, cfg, variants, searchClient, initialToggles, fixture, onView, locked, friendlyMissing, simpleConfig }) {
   const [toggles, setToggles] = useState(() => normalize(initialToggles));
   const [edits, setEdits] = useState(null);          // edited config blocks over the toggles, or null
   const [local, setLocal] = useState(() => loadLocal());
@@ -493,7 +504,7 @@ function LaneApp({ controller, label, cfg, variants, searchClient, initialToggle
     <header class="lane-h">
       <div class="lane-id">
         <p class="lane-label">${label}</p>
-        ${locked
+        ${locked || simpleConfig
           ? html`<span class=${"pf-pill is-locked" + (prefetchOn ? " is-on" : "")}
               title=${counts.part ? decisionLabel(counts.part.decision, counts.part.latencyMs, budgetMs) : ""}>${prefetchOn ? "Prefetch on" : "Prefetch off"}</span>`
           : html`<button type="button" class=${"pf-pill" + (prefetchOn ? " is-on" : "")} aria-haspopup="true"
@@ -504,10 +515,6 @@ function LaneApp({ controller, label, cfg, variants, searchClient, initialToggle
       </div>
       <${Searches} counts=${counts} view=${view} prefetchOn=${prefetchOn} budgetMs=${budgetMs} />
     </header>
-    ${!locked && html`<${ConfigPanel} toggles=${toggles} edits=${edits} onToggles=${onToggles} onEdits=${onEdits}
-      resolution=${resolution} disabled=${busy} open=${cfgOpen} setOpen=${setCfgOpen}
-      editing=${editing} setEditing=${setEditing} />`}
-    <${Timeline} view=${view} fixture=${fixture} />
     <div class="lane-chat">
       ${transport
         ? html`<${InstantSearch} key=${chatKey} searchClient=${searchClient || STUB_CLIENT}
@@ -515,14 +522,20 @@ function LaneApp({ controller, label, cfg, variants, searchClient, initialToggle
             <${Chat} ref=${chatRef} transport=${transport} layoutComponent=${ChatInlineLayout}
               persistence=${false} itemComponent=${Card} emptyComponent=${EmptyChat}
               translations=${{
-                header: { title: (resolution.entry && resolution.entry.name) || label },
+                header: { title: title || (resolution.entry && resolution.entry.name) || label },
                 prompt: { textareaPlaceholder: "Ask about a product" },
               }} />
           </${InstantSearch}>`
-        : resolution.status === "custom"
-          ? html`<${CreateAgent} resolution=${resolution} state=${creating} onCreate=${create} canCreate=${isLocalHost(cfg.host)} />`
-          : html`<${Missing} resolution=${resolution} />`}
+        : friendlyMissing
+          ? html`<div class="missing gentle"><p>This combination is not wired to a live agent yet.</p></div>`
+          : resolution.status === "custom"
+            ? html`<${CreateAgent} resolution=${resolution} state=${creating} onCreate=${create} canCreate=${isLocalHost(cfg.host)} />`
+            : html`<${Missing} resolution=${resolution} />`}
     </div>
+    <${Timeline} view=${view} fixture=${fixture} />
+    ${!locked && html`<${ConfigPanel} toggles=${toggles} edits=${edits} onToggles=${onToggles} onEdits=${onEdits}
+      resolution=${resolution} disabled=${busy} open=${cfgOpen} setOpen=${setCfgOpen}
+      editing=${editing} setEditing=${setEditing} simple=${Boolean(simpleConfig)} />`}
     <${HitsPanel} view=${view} Card=${Card} />
     <${Wire} turn=${turn} />
   </div>`;
@@ -533,13 +546,16 @@ function LaneApp({ controller, label, cfg, variants, searchClient, initialToggle
  *   { send(text) → boolean, ready() → boolean, clear(), unmount() }
  * `onView({ label, view, counts, prefetchOn, seq })` runs after every redraw;
  * `seq` counts the turns this lane has started. `locked` fixes the lane to its
- * initial toggles: no config panel, and the prefetch pill is a label.
+ * initial toggles: no config panel, and the prefetch pill is a label. `title`
+ * names the chat header; `friendlyMissing` drops provisioning commands from the
+ * visitor's view; `simpleConfig` shows the four blocks without the field editors.
  */
-export function mountLane(el, { label, cfg, variants, searchClient, initialToggles, fixture, onView, locked = false }) {
+export function mountLane(el, { label, title, cfg, variants, searchClient, initialToggles, fixture, onView, locked = false, friendlyMissing = false, simpleConfig = false }) {
   const controller = { send: () => false, ready: () => false, clear: () => {} };
   const root = createRoot(el);
-  root.render(html`<${LaneApp} controller=${controller} label=${label} cfg=${cfg} variants=${variants}
-    searchClient=${searchClient} initialToggles=${initialToggles} fixture=${fixture} onView=${onView} locked=${locked} />`);
+  root.render(html`<${LaneApp} controller=${controller} label=${label} title=${title} cfg=${cfg} variants=${variants}
+    searchClient=${searchClient} initialToggles=${initialToggles} fixture=${fixture} onView=${onView} locked=${locked}
+    friendlyMissing=${friendlyMissing} simpleConfig=${simpleConfig} />`);
   controller.unmount = () => root.unmount();
   return controller;
 }
