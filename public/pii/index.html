@@ -24,6 +24,7 @@
 <div class="topbar">
   <div class="wrap topbar-in">
     <span class="wordmark">Example Bank</span>
+    <a class="topbar-home" href="../">All demos</a>
     <span class="topbar-label">Secure messaging · simulation</span>
     <button class="theme-toggle" type="button" data-theme-toggle>
       <span data-theme-glyph>◐</span><span data-theme-label>Auto</span>
@@ -32,13 +33,12 @@
 </div>
 
 <header class="hero wrap">
-  <p class="eyebrow"><a href="../">Agent Studio demos</a></p>
   <h1>Identifier filtering, before and after</h1>
-  <p class="lede">A bank customer types an account number into chat.</p>
+  <p class="lede">A customer types an account number into chat.</p>
   <dl class="ba" aria-label="Before and after the filter">
-    <div class="ba-before"><dt>Before</dt><dd>The raw number reaches the model, the cache and the chat log.</dd></div>
-    <div class="ba-after"><dt>After, redact</dt><dd>A placeholder such as [IBAN] goes on in its place.</dd></div>
-    <div class="ba-after"><dt>After, block</dt><dd>The message is refused before the raw number is stored or sent.</dd></div>
+    <div class="ba-before"><dt>Before</dt><dd>The raw number reaches the model, cache and chat log.</dd></div>
+    <div class="ba-after"><dt>After, redact</dt><dd>A placeholder such as [IBAN] takes its place.</dd></div>
+    <div class="ba-after"><dt>After, block</dt><dd>The message is refused before the number is stored or sent.</dd></div>
   </dl>
   <p class="pr-cta-row">
     <a class="pr-cta" href="https://github.com/algolia/conversational-ai/pull/2059" target="_blank"
@@ -69,7 +69,7 @@
       <span class="meta" id="agent-tag" role="status">mock agent</span>
     </div>
     <p class="meta live-note" id="live-note" hidden>The live agent is a demo bank assistant on Algolia's managed LLM.
-    The filter on the right still runs in this tab, not on the server. Use made-up numbers only.</p>
+    The filter still runs in this tab, not on the server. Use made-up numbers only.</p>
   </section>
 
   <div class="sides">
@@ -105,8 +105,8 @@
     </table>
   </section>
 
-  <section class="panel in-pr" aria-labelledby="h-in-pr">
-    <h2 id="h-in-pr">Also in the pull request <span class="panel-tag">experimental · not deployed yet</span></h2>
+  <details class="panel in-pr">
+    <summary>Engineering notes <span class="panel-tag">tasks, detection limits</span></summary>
     <ul class="in-pr-list">
       <li><strong>Tasks.</strong> In redact mode, string values in a task's JSON input
       are redacted and the task runs. Block mode answers 422, naming the types.
@@ -129,8 +129,14 @@
       the system prompt are not checked. ≈1.6% of EAN-13 barcodes and ≈2.6% of 16-digit order numbers read
       as cards. An identifier split across two JSON values of a task input is missed.</li>
     </ul>
-    <p class="meta">This page runs none of this; its own filter here misses most of the detection above.</p>
-  </section>
+    <p class="meta">This page runs none of this; its own filter here misses most of the detection above.
+    The server-side gate is merged on <code>development</code> and is not in production yet.</p>
+  </details>
+
+  <p class="privacy-cta">
+    Customer identifiers in an agent?
+    <a href="https://algolia.slack.com/archives/C08NKMLK5L7">Come talk privacy in #proj-agent-studio</a>.
+  </p>
 
   <section class="panel" aria-labelledby="h-cover">
     <h2 id="h-cover">What it finds</h2>
@@ -167,8 +173,8 @@
     <li>It finds structural identifiers only. <strong>Names and addresses are not detected.</strong></li>
     <li>It reduces exposure. It is not a compliance guarantee.</li>
   </ul>
-  <p class="footnote">Detection runs in this tab: regex, then checksums. Mock mode sends nothing.
-  Live, Send posts both messages to the agent.</p>
+  <p class="footnote">Detection runs here: regex, then checksums. Mock mode sends nothing.
+  Live, Send posts both messages.</p>
 </footer>
 
 <script type="module" src="app.js"></script>
