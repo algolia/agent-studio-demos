@@ -340,7 +340,10 @@ async function main() {
   scheduleScore();
   // variants.json is main-demo's local map: it only stands in for mainDemo
   const local = blockName === "mainDemo" && !mainDemo.variants ? await localVariants() : null;
-  state.ready = liveReadiness(mainDemo, local);
+  // a page with its own agents must never answer on another demo's default agent
+  const ownBlock = DEMO.blocks[0] === "prefetchDemo" || blockName === DEMO.blocks[0];
+  state.ready = ownBlock ? liveReadiness(mainDemo, local)
+    : { ok: false, why: `Live unavailable: this build has no ${DEMO.blocks[0]} block.` };
   if (!state.ready.ok) {
     state.check = { phase: "unavailable", text: state.ready.why };
     renderCheck();
