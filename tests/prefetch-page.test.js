@@ -79,6 +79,7 @@ test("the visitor asks: a form and chips, both sending one question to both lane
   assert.match(html, /id="chips"/);
   const app = fs.readFileSync(path.join(PUBLIC, "prefetch", "app.js"), "utf8");
   assert.match(app, /const sent = LANES\.map\(\(l\) => \{[\s\S]*?lanes\[l\.key\]\.send\(q\)/, "one question, both lanes, same loop");
+  assert.match(app, /label: l\.label, title: l\.label/, "the chat header names the lane, never the internal agent");
   assert.doesNotMatch(app, /QUESTION/, "no question is written into the page");
 });
 

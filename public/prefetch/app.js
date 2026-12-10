@@ -331,7 +331,7 @@ function mount(variants) {
   const searchClient = CFG.appId && CFG.searchApiKey ? liteClient(CFG.appId, CFG.searchApiKey) : null;
   for (const l of LANES) {
     lanes[l.key] = mountLane(el.lane[l.key], {
-      label: l.label, cfg: CFG, variants, searchClient, initialToggles: l.toggles, fixture: false, locked: true,
+      label: l.label, title: l.label, cfg: CFG, variants, searchClient, initialToggles: l.toggles, fixture: false, locked: true,
       onView: (report) => { seen[l.key] = report; scheduleScore(); },
     });
   }
