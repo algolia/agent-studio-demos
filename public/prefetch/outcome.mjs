@@ -37,3 +37,19 @@ export function afterRun(reports, lanes) {
   const who = failed.map((l) => l.label).join(" and ");
   return { phase: "retry", text: `Last run: no answer from ${who}. Run to try again.` };
 }
+
+/**
+ * The lanes still streaming when the page stops waiting: a run that never
+ * settles is said, not left on "Running…" and not called "Ready".
+ *   { phase: "retry", text } or null when every lane settled
+ */
+export function stillRunning(reports, lanes, seconds) {
+  const r = reports || {};
+  const live = lanes.filter((l) => {
+    const v = r[l.key] && r[l.key].view;
+    return Boolean(v) && v.status !== "done" && v.status !== "error";
+  });
+  if (!live.length) return null;
+  const who = live.map((l) => l.label).join(" and ");
+  return { phase: "retry", text: `Last run: ${who} still running after ${seconds}\u00a0s. Run to try again.` };
+}

@@ -78,7 +78,7 @@ test("the visitor asks: a form and chips, both sending one question to both lane
   assert.match(html, /<input id="ask"/);
   assert.match(html, /id="chips"/);
   const app = fs.readFileSync(path.join(PUBLIC, "prefetch", "app.js"), "utf8");
-  assert.match(app, /for \(const l of LANES\) lanes\[l\.key\]\.send\(q\)/, "one question, both lanes, same loop");
+  assert.match(app, /const sent = LANES\.map\(\(l\) => \{[\s\S]*?lanes\[l\.key\]\.send\(q\)/, "one question, both lanes, same loop");
   assert.doesNotMatch(app, /QUESTION/, "no question is written into the page");
 });
 
@@ -281,7 +281,7 @@ test("after a run: Ready only when both lanes answered; a failed lane is named a
   assert.equal(one.text, "Last run: no answer from With prefetch. Run to try again.");
   assert.match(f.afterRun({ a: refused, b: refused }, p.LANES).text, /Without prefetch and With prefetch/);
   const app = fs.readFileSync(path.join(PUBLIC, "prefetch", "app.js"), "utf8");
-  assert.match(app, /state\.check = afterRun\(seen, LANES\)/, "the check line is set from the run, not left at Ready");
+  assert.match(app, /stillRunning\(seen, LANES, RUN_TIMEOUT_MS \/ 1000\)\) \|\| afterRun\(seen, LANES\)/, "the check line is set from the run, not left at Ready");
 });
 
 test("timeline: a lane's time cut into back-to-back phases, read off the stream", async () => {
@@ -313,6 +313,33 @@ test("timeline: before the first byte the lane waits; an open tool runs to the l
     tools: [{ name: "algolia_search_index_x", start: 1000, end: null, search: true }] };
   assert.deepEqual(p.phases(view).map((x) => [x.kind, x.start, x.end]),
     [["wait", 0, 400], ["model", 400, 1000], ["search", 1000, 3000]]);
+});
+
+test("timeline: a running lane reaches the live edge, and a settled one ignores the clock", async () => {
+  const p = await load("prefetch/compare.mjs");
+  const live = { status: "streaming", total: null, span: 8000, ttfb: 300, texts: [],
+    tools: [{ name: "algolia_search_index_x", start: 1000, end: 4000, search: true }] };
+  const drawn = p.phases(live, 21000);
+  assert.equal(drawn[0].start, 0);
+  assert.equal(drawn[drawn.length - 1].end, 21000, "the bar goes on to now, not to the last event");
+  assert.equal(p.phases({ ...live, status: "done", total: 9000 }, 21000).at(-1).end, 9000,
+    "a settled lane keeps its measured total");
+  assert.equal(p.phases({ ...live, span: 30000 }, 12000).at(-1).end, 30000,
+    "an event past the clock still wins");
+});
+
+test("a run that never settles is said, not left on Running…", async () => {
+  const f = await load("prefetch/outcome.mjs");
+  const p = await load("prefetch/compare.mjs");
+  assert.equal(f.stillRunning({ a: null, b: null }, p.LANES, 120), null);
+  const live = { view: { status: "streaming" } };
+  const done = { view: { status: "done", errors: [] } };
+  assert.deepEqual(f.stillRunning({ a: live, b: done }, p.LANES, 120),
+    { phase: "retry", text: "Last run: Without prefetch still running after 120\u00a0s. Run to try again." });
+  const app = fs.readFileSync(path.join(PUBLIC, "prefetch", "app.js"), "utf8");
+  assert.match(app, /stillRunning\(seen, LANES, RUN_TIMEOUT_MS \/ 1000\)/, "the wait's expiry is reported");
+  assert.match(app, /const sent = LANES\.map/, "a send that never landed is noticed");
+  assert.match(app, /liveEndOf\(l\.key\)/, "the race draws running lanes to the live edge");
 });
 
 test("one axis for both lanes: whole-second ticks, the longer lane sets the scale", async () => {

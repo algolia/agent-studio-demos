@@ -175,11 +175,17 @@ export const PHASES = [
  * any other tool); the answer runs from each text's first token to its last;
  * whatever is left between is the model working. The stream's close after
  * the last text counts as the answer.
+ *
+ * A lane still running has no `total`: pass `liveEnd`, the wall time since
+ * the question went out, so the bar reaches the live edge instead of stopping
+ * at its last event. A settled lane ignores it.
  *   [{ kind, start, end, name }]; name is the tool's, for a tool phase
  */
-export function phases(view) {
+export function phases(view, liveEnd) {
   if (!view) return [];
-  const end = Number.isFinite(view.total) ? view.total : view.span;
+  const end = Number.isFinite(view.total) ? view.total
+    : Number.isFinite(liveEnd) ? Math.max(liveEnd, view.span || 0)
+      : view.span;
   if (!(end > 0)) return [];
   const clamp = (t) => Math.min(end, Math.max(0, t));
   const firstByte = Number.isFinite(view.ttfb) ? clamp(view.ttfb) : end;

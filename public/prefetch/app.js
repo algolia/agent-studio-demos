@@ -14,7 +14,7 @@ import { mountLane } from "../main-demo/lane.js";
 import { demoHost } from "../main-demo/configs.mjs";
 import { LANES, PHASES, axis, laneEnd, liveReadiness, pageConfig, phases, questionOf, rows, tickText } from "./compare.mjs";
 import { ms } from "../main-demo/stream.mjs";
-import { afterRun, laneFailure } from "./outcome.mjs";
+import { afterRun, laneFailure, stillRunning } from "./outcome.mjs";
 import { demoConfig, demoOf } from "./demos.mjs";
 
 // the page names its use case; the demo says which config blocks hold its agents
@@ -34,10 +34,35 @@ const el = {
 const state = { running: false, ready: null, check: null };
 const lanes = { a: null, b: null };
 const seen = { a: null, b: null };
+/** when each lane's question went out, so a running lane draws to the live edge */
+const liveSince = { a: 0, b: 0 };
+/** how long the page waits for both lanes before it says which one is still running */
+const RUN_TIMEOUT_MS = 120000;
 let frame = 0;
+let ticker = 0;
 
 const pause = (t) => new Promise((r) => setTimeout(r, t));
 const terminal = (r) => Boolean(r && r.view) && (r.view.status === "done" || r.view.status === "error");
+
+/** a lane whose turn is still being read */
+function isLive(key) {
+  const r = seen[key];
+  return Boolean(r && r.view) && !terminal(r);
+}
+
+/**
+ * Where a lane's bar ends: its settled total, or the wall clock while it still
+ * runs. The stream goes quiet while the model thinks, so without the clock a
+ * running lane would look finished at its last event.
+ */
+function liveEndOf(key) {
+  const r = seen[key];
+  if (!r || !r.view) return null;
+  const end = laneEnd(r);
+  if (terminal(r)) return end;
+  const since = liveSince[key] || performance.now();
+  return Math.max(Number.isFinite(end) ? end : 0, performance.now() - since);
+}
 
 async function until(pred, timeout) {
   const t0 = performance.now();
@@ -110,6 +135,11 @@ function renderScore() {
   renderRace();
   renderErrors();
   for (const l of LANES) fitMore(l.key);
+  // a running lane's bar must keep reaching the live edge, event or not
+  if (LANES.some((l) => isLive(l.key))) {
+    clearTimeout(ticker);
+    ticker = setTimeout(scheduleScore, 500);
+  }
 }
 
 /* ── The timeline: both lanes on one time axis ─────────────────── */
@@ -120,7 +150,8 @@ const PHASE = Object.fromEntries(PHASES.map((p) => [p.id, p]));
 function raceRow(l, scale) {
   const r = seen[l.key];
   const v = r && r.view;
-  const parts = phases(v);
+  const liveEnd = liveEndOf(l.key);
+  const parts = phases(v, liveEnd);
   const row = cell("div", undefined, "pf-tl-row" + (l.key === "b" ? " is-on" : ""));
   const track = cell("div", undefined, "pf-tl-track");
   track.setAttribute("role", "img");
@@ -138,13 +169,15 @@ function raceRow(l, scale) {
   }
   const live = v && (v.status === "sending" || v.status === "streaming");
   const failed = laneFailure(v);
-  const end = failed ? "no answer" : !v ? "" : live ? "…" : ms(v.total);
-  row.append(cell("span", l.label, "pf-tl-name"), track, cell("span", end, "pf-tl-end"));
+  const end = failed ? "no answer" : !v ? "" : live ? `${ms(liveEnd)}…` : ms(v.total);
+  const endCell = cell("span", end, "pf-tl-end" + (live ? " is-live" : ""));
+  if (live) endCell.title = "Still running";
+  row.append(cell("span", l.label, "pf-tl-name"), track, endCell);
   return row;
 }
 
 function renderRace() {
-  const { max, ticks } = axis(...LANES.map((l) => laneEnd(seen[l.key])));
+  const { max, ticks } = axis(...LANES.map((l) => liveEndOf(l.key)));
   const scale = max || 1;
   const box = cell("div", undefined, "pf-tl");
   for (const l of LANES) box.append(raceRow(l, scale));
@@ -321,9 +354,19 @@ async function run(text) {
     state.check = { phase: "unavailable", text: "A lane did not load. Reload the page to try again." };
   } else {
     const before = { a: seen.a ? seen.a.seq : 0, b: seen.b ? seen.b.seq : 0 };
-    for (const l of LANES) lanes[l.key].send(q);
-    await until(() => LANES.every((l) => seen[l.key] && seen[l.key].seq > before[l.key] && terminal(seen[l.key])), 180000);
-    state.check = afterRun(seen, LANES);
+    const sent = LANES.map((l) => {
+      liveSince[l.key] = performance.now();
+      return lanes[l.key].send(q);
+    });
+    if (sent.some((ok) => !ok)) {
+      state.running = false;
+      state.check = { phase: "retry", text: "A lane did not take the question. Reload the page to try again." };
+      renderCheck();
+      return;
+    }
+    const settled = await until(() => LANES.every((l) => seen[l.key] && seen[l.key].seq > before[l.key] && terminal(seen[l.key])), RUN_TIMEOUT_MS);
+    // a lane still streaming when the wait runs out is said, never left on "Running…"
+    state.check = (!settled && stillRunning(seen, LANES, RUN_TIMEOUT_MS / 1000)) || afterRun(seen, LANES);
   }
   state.running = false;
   renderCheck();
