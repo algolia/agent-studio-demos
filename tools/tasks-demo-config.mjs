@@ -156,7 +156,7 @@ async function main() {
   const t0 = Date.now();
   const rewrite = await call(cfg, key, "POST", tasksUrl, {
     task: "algolia_query_generation",
-    input: { message: "glowy serum", agentContext: { facets: ["brand", "colors", "price"] } },
+    input: { message: "glowy serum" },
   });
   const states = (rewrite.output && rewrite.output.states) || [];
   console.log(`algolia_query_generation ok in ${Date.now() - t0} ms — ${states.length} state(s)`);
