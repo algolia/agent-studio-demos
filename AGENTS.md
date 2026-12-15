@@ -1,4 +1,7 @@
-# CLAUDE.md
+# AGENTS.md
+
+Instructions for every coding agent in this repo (Claude Code, Codex, Cursor, Copilot).
+`CLAUDE.md` is a shim importing this file; put content here, never there.
 
 Public demos of the Agent Studio context APIs. Plain HTML/CSS/JS, zero
 dependencies, no build step. Push to `main` deploys to Cloudflare Pages.
@@ -54,3 +57,22 @@ Rationale and examples: `docs/_DESIGN.md`. Read it before any copy work.
   `config.example.js`. Any browser-side Algolia key must be search-only ACL.
 - No frameworks, no package.json, no version-suffixed files. Improve in place;
   git is the versioning layer.
+
+## Operator tools
+
+`tools/` and `scripts/` are zero-dependency Node that provision the fleets the
+pages demo and bake their seed data. One doctrine for all of them: read-only
+until told (`--dry-run` by default, `--apply` where that is the shape), write
+then read the agent back and assert it, stay behind the `DEMO_`/`EVAL_` name
+fence unless a run opts one agent in explicitly, and keep keys out of argv, logs
+and the page — `--key-stdin` for the newer tools, the `APP_ID`/`ADMIN_KEY`
+environment for the older ones. The prefetch set is
+`prefetch-beta-migrate.mjs` (POC config → Beta schema), `prefetch-smoke.mjs`
+(per-agent stream check) and `title-restriction-ab.mjs` (paired A/B, McNemar);
+usage and the semantics traps live in `README.md`.
+
+Shared plumbing — `client`, `hostForRegion`, `listAgents`, `isDemoName` — comes
+from `tools/main-demo-provision.mjs`; import it, never fork a second HTTP
+client. Tests stay offline: export the pure parts (plan building, parsing,
+stats) and cover them with `node --test`; anything that talks to a live app is
+a smoke tool, not a test.
