@@ -3,6 +3,9 @@
 Small demos, small rules. There is no build step and no dependency to install — a
 clone, a config file and a static server are the whole setup.
 
+Coding agents: the canonical instructions live in [AGENTS.md](AGENTS.md) — read
+it first; this file holds the same ground in longer prose.
+
 ## Run it locally
 
 ```bash

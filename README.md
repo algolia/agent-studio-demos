@@ -56,7 +56,8 @@ scripts/                    node, zero dependencies — see § The shelf and § 
   measure-tokens.js         characters per token, per book, via /context/trim
 tools/                      node, zero dependencies — bakes the seeded conversations,
                             main-demo-provision.mjs creates the main demo's agents,
-                            tasks-demo-config.mjs points the task demos at their agent
+                            tasks-demo-config.mjs points the task demos at their agent,
+                            prefetch-beta-migrate.mjs moves agents onto the Beta prefetch schema
 tests/                      node:test smoke tests — no framework, no install
 functions/relay/            passes a jev-attributes visitor's key on to TypeSafe, a Cloudflare Pages Function (off unless RELAY_ENABLED=1)
 eslint.config.js            flat config, rules written out, zero dependencies
@@ -227,6 +228,39 @@ APP_ID=… ADMIN_KEY=… node tools/main-demo-provision.mjs --region auto \
 
 On a backend of your own, `MAIN_DEMO_HOST=http://127.0.0.1:8000` replaces
 `--region`, and the fence is off.
+
+### Moving agents onto the Beta prefetch schema
+
+GA prefetch replaces the POC `searchPrefetch` bool/block with a mode:
+`{ "mode": "off" | "first_n_turns" | "every_turn", "turnCount": 1, "indexName": … }`.
+Saving it is gated on a per-app dashboard flag, and a POC build reads
+`{"mode":"off"}` as *on* — migrate only once the Beta code is deployed and the
+app is flagged, or you hand someone a prefetch that cannot be switched off.
+
+`tools/prefetch-beta-migrate.mjs` migrates any app's agents:
+
+```bash
+# dry run first: it prints what each agent holds and what it would get
+# (the key is piped on stdin — see the secrets doctrine; never argv)
+vault read -field=secret …/shared/apps/APP_ID/indexing_key | \
+  node tools/prefetch-beta-migrate.mjs --region eu --app APP_ID --key-stdin
+# --apply writes, reading each agent back to assert it; --include opts one
+# non-DEMO_ agent in, by its exact name
+```
+
+Agents already on Beta are skipped, and search knobs the Beta schema cannot
+carry are named in the plan rather than dropped silently.
+
+`tools/prefetch-smoke.mjs` checks a fleet afterwards: one completion per agent,
+and the streamed `data-search_prefetch` decision must match the agent's config.
+The decision, not the part's presence, is the verdict — a skipped run still
+emits the part, with a `skipped_…` decision. An agent with an allowed-domains
+list needs an `--origin` the list admits, and Node's `fetch` drops the `origin`
+header silently: if the smoke reports 403, replay the call with curl.
+
+`tools/title-restriction-ab.mjs` answers paired search-knob questions on a live
+index — is `restrictSearchableAttributes` buying anything? — with McNemar on the
+discordant pairs, not two loose percentages.
 
 ### How a lane picks its agent
 
@@ -733,6 +767,12 @@ npx wrangler@4 pages deploy public/ --project-name agent-studio-demos
    bookshelf are already shared; [CONTRIBUTING.md](CONTRIBUTING.md#the-demo-kit) documents
    the API of each module.
 3. Add a card to `public/index.html` — pitch, status, and the endpoints it exercises.
+
+## For agents
+
+Coding agents: the instructions live in [AGENTS.md](AGENTS.md) — the writing
+rules, the code rules, and the doctrine for the operator tools in `tools/`.
+`CLAUDE.md` is a shim importing it; edit `AGENTS.md`, never the shim.
 
 ## Unstable endpoints
 
