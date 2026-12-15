@@ -48,10 +48,7 @@ async function rewrite(q) {
   const seq = ++rewriteSeq;
   STATES_META.textContent = "rewriting…";
   try {
-    const { output, usage, ms } = await TasksCommon.run("algolia_query_generation", {
-      message: q,
-      agentContext: { facets: ["brand", "price"] },
-    });
+    const { output, usage, ms } = await TasksCommon.run("algolia_query_generation", { message: q });
     if (seq !== rewriteSeq) return;
     const states = (output && output.states) || [];
     if (!states.length) throw new Error("task returned no states");
